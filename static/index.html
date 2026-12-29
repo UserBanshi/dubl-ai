@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-en="Dubl — AI screenwriting studio">Дубль — сценарная мастерская</title>
+  <meta name="description" content="Четыре сценарных ИИ-агента на моделях NVIDIA NIM: проверка формата, драматургический разбор, чистовой сценарий и режиссёрская разбивка с таймкодами." data-en-content="Polish a draft or turn an idea into a screenplay with scene timings and story notes.">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="shell">
+  <header class="mast">
+    <a class="brand" href="#editor" id="brand-link" aria-label="Дубль — в редактор" data-en-aria-label="Dubl — back to editor">
+      <i class="clap" aria-hidden="true"></i><b data-en="Dubl">Дубль</b><span class="brand-dot">.</span>
+    </a>
+    <nav aria-label="Разделы мастерской" data-en-aria-label="Main navigation">
+      <button id="nav-edit" aria-current="page" data-en="Editor">Редактор</button>
+      <button id="nav-result" disabled data-en="Results">Результат</button>
+      <button id="nav-history"><span data-en="Projects">Проекты</span> <span class="nav-badge" id="history-count" hidden>0</span></button>
+    </nav>
+    <div class="mast-right">
+      <div class="languages" role="group" aria-label="Язык интерфейса" data-en-aria-label="Interface language">
+        <button type="button" lang="ru" data-lang="ru" aria-pressed="true" aria-label="Русский" title="Русский">RU</button>
+        <button type="button" lang="en" data-lang="en" aria-pressed="false" aria-label="English" title="English">EN</button>
+      </div>
+      <span class="status-pill" id="nvidia-status" title="Настройки ключа и моделей NVIDIA" data-en-title="NVIDIA key and model settings">
+        <span class="status-dot"></span>
+        <span id="nvidia-status-text">NVIDIA…</span>
+      </span>
+      <button class="tour" id="tour" aria-label="Как это работает" data-en-aria-label="How it works">
+        <i class="play-icon" aria-hidden="true"></i><span data-en="How it works">Как это работает</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ── EDITOR VIEW ── -->
+    <section id="editor" aria-labelledby="edit-title">
+      <div class="intro">
+        <p class="kicker"><i></i><span data-en="AI screenwriting studio">Сценарная мастерская</span></p>
+        <h1 id="edit-title"><span data-en="Your">Ваш</span> <em data-en="screenplay">сценарий</em></h1>
+        <p data-en="Paste a draft or upload a file. Choose how much to change, then click “Create version”.">Вставьте текст или загрузите файл. Выберите, что изменить, и нажмите «Создать версию».</p>
+      </div>
+
+      <div class="columns">
+        <section class="desk" id="dropzone" aria-labelledby="draft-title">
+          <div class="desk-head">
+            <div class="section-title">
+              <span class="doc-icon" aria-hidden="true"></span>
+              <h2 id="draft-title" data-en="Draft">Черновик</h2>
+            </div>
+            <button class="upload" id="upload" data-en="Upload file">Загрузить файл</button>
+            <input id="file" type="file" accept=".txt,.md,.fountain,.docx,text/plain,text/markdown" hidden>
+          </div>
+
+          <div class="mode-strip" aria-describedby="mode-help" role="group" aria-label="Режим работы" data-en-aria-label="Editing mode">
+            <button class="mode-pill" data-mode="polish" aria-pressed="false" title="Исправим ошибки и оформление, сохраним сюжет и авторский стиль." data-en-title="Fix spelling and formatting while keeping your plot and voice." data-en="Proofread">Вычитать</button>
+            <button class="mode-pill" data-mode="doctor" aria-pressed="true" title="Улучшим диалоги, темп и конфликт, сохраним основной сюжет." data-en-title="Improve dialogue, pacing and conflict while keeping the main story." data-en="Revise">Доработать</button>
+            <button class="mode-pill" data-mode="rewrite" aria-pressed="false" title="Переосмыслим сюжет и порядок сцен. История может заметно измениться." data-en-title="Rework the plot and rearrange scenes for a new take on the story." data-en="Rewrite">Переписать</button>
+            <button class="mode-pill" data-mode="adapt" aria-pressed="false" title="Развернём идею или синопсис в сцены с действием и диалогами." data-en-title="Turn a short idea or synopsis into scenes with action and dialogue." data-en="Start from an idea">Из идеи</button>
+          </div>
+
+          <p id="mode-help" role="status"></p>
+          <div class="sheet">
+            <div class="sheet-meta">
+              <label for="script-title" data-en="Title">Название</label>
+              <input maxlength="160" id="script-title" class="title-input" type="text" placeholder="Необязательно" data-en-placeholder="Optional">
+              <span class="sheet-meta-right">
+                <span id="est-time" title="Примерная длительность по числу слов" data-en-title="Estimated runtime based on word count">~00:00</span>
+                <span id="count">0 слов</span>
+              </span>
+            </div>
+            <label class="sr" for="draft" data-en="Screenplay text">Текст сценария</label>
+            <textarea id="draft" spellcheck="true" placeholder="Введите текст или перетащите сюда файл…" data-en-placeholder="Type or paste your draft here, or drop a file…"></textarea>
+            <div class="paper-foot">
+              <span>TXT · MD · FOUNTAIN · DOCX</span>
+              <button id="example" data-en="Try a sample">Вставить пример</button>
+            </div>
+          </div>
+
+          <details class="brief-details" id="brief-details">
+            <summary>
+              <span data-en="Story settings &amp; AI models">Пожелания и модели ИИ</span>
+              <span class="sum-tag" id="preset-summary" data-en="Balanced">Баланс · без брифа</span>
+            </summary>
+            <div class="brief-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="genre" data-en="Genre">Жанр</label>
+                  <input id="genre" maxlength="120" type="text" placeholder="Например, драма" data-en-placeholder="e.g. psychological drama">
+                </div>
+                <div class="field">
+                  <label for="tone" data-en="Mood">Атмосфера</label>
+                  <input id="tone" maxlength="160" type="text" placeholder="Например, тревожная" data-en-placeholder="e.g. tense, understated">
+                </div>
+                <div class="field">
+                  <label for="target-minutes" data-en="Runtime (min)">Длительность (мин)</label>
+                  <input id="target-minutes" type="number" min="1" max="180" placeholder="авто" data-en-placeholder="Auto">
+                </div>
+              </div>
+              <div class="field">
+                <label for="brief" data-en="What should change or stay the same?">Что изменить или сохранить?</label>
+                <textarea id="brief" maxlength="3000" placeholder="Сохрани первую сцену и оставь финал открытым…" data-en-placeholder="Keep the opening scene and leave the ending open…"></textarea>
+              </div>
+              <div class="field">
+                <span data-en="AI model preset">Набор моделей NVIDIA</span>
+                <div class="preset-row" id="preset-row"></div>
+              </div>
+              <details>
+                <summary style="padding:4px 0;font-size:.82rem;" data-en="Choose a model for each task">Выбрать модель для каждой задачи</summary>
+                <div class="override-grid" id="override-grid">
+                  <div class="field"><label for="ov-checker" data-en="Format checker">Проверка формата</label><select id="ov-checker"></select></div>
+                  <div class="field"><label for="ov-officer" data-en="Story editor">Разбор сюжета</label><select id="ov-officer"></select></div>
+                  <div class="field"><label for="ov-master" data-en="Screenwriter">Написание сценария</label><select id="ov-master"></select></div>
+                  <div class="field"><label for="ov-formatter" data-en="Scene planner">Разбивка сцен</label><select id="ov-formatter"></select></div>
+                </div>
+              </details>
+            </div>
+          </details>
+
+          <div class="desk-foot">
+            <small id="save-state" role="status" data-en="No draft yet">Черновик пуст</small>
+            <div class="desk-foot-actions">
+              <label class="double-pass-toggle" title="Проверим новую версию и при необходимости внесём ещё одну правку. Это займёт больше времени." data-en-title="Review the new script and make another round of edits if needed. This takes longer.">
+                <input type="checkbox" id="double-pass">
+                <span data-en="Extra review">Повторная проверка</span>
+              </label>
+              <button class="primary" id="submit" disabled data-en="Create version">Создать версию</button>
+            </div>
+          </div>
+          <p id="error" class="error" role="alert" hidden></p>
+        </section>
+
+        <aside class="side" aria-labelledby="out-title">
+          <div class="art">
+            <div class="art-grid"></div>
+            <span class="reg tl"></span>
+            <span class="reg br"></span>
+            <canvas id="portrait" role="img" aria-label="Мастер пишет сценарий, рядом форматировщик работает за монитором" data-en-aria-label="A screenwriter and a scene planner at work"></canvas>
+          </div>
+          <div class="side-content">
+            <h2 id="out-title" data-en="What you’ll get">Что вы получите</h2>
+            <div class="output-row">
+              <i class="file-mark" aria-hidden="true"></i>
+              <div>
+                <h3 data-en="Revised script">Чистовой сценарий</h3>
+                <p data-en="A formatted screenplay with action and dialogue. Download as TXT, DOCX or Fountain.">Текст со сценами, действиями и диалогами. Можно скачать в TXT, DOCX или Fountain.</p>
+              </div>
+            </div>
+            <div class="output-row">
+              <i class="file-mark red" aria-hidden="true"></i>
+              <div>
+                <h3 data-en="Scene breakdown">Разбивка по сценам</h3>
+                <p data-en="Timing, cast, props and notes on camera, lighting and sound for each scene.">Время, персонажи, реквизит и подсказки по камере, свету и звуку.</p>
+              </div>
+            </div>
+            <div class="output-row">
+              <i class="file-mark green" aria-hidden="true"></i>
+              <div>
+                <h3 data-en="Story notes">Разбор сценария</h3>
+                <p data-en="A one-line pitch, scores in five areas and suggestions for improving the story.">Суть истории в одной фразе, оценки по пяти критериям и советы по доработке.</p>
+              </div>
+            </div>
+            <details class="team-details"><summary data-en="Models in use">Какие модели работают</summary>
+            <div class="agents-meta" id="agents-meta" data-en="Loading models…">Загружаем модели…</div></details>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ── RESULTS VIEW ── -->
+    <section id="results" aria-labelledby="result-title" hidden>
+      <div class="intro">
+        <p class="kicker"><i></i><span data-en="Results">Результат обработки</span></p>
+        <h1 id="result-title" tabindex="-1"><span data-en="Your">Ваши</span> <em data-en="versions">версии</em></h1>
+        <p id="result-info"></p>
+        <div class="result-head-bar">
+          <div class="version-pills" id="version-pills" role="group" aria-label="Версии проекта" data-en-aria-label="Project versions"></div>
+          <span class="model-stats-badge" id="model-stats-badge" hidden></span>
+        </div>
+      </div>
+
+      <div class="result-grid">
+        <section class="desk preview" aria-label="Просмотр результата" data-en-aria-label="Preview">
+          <div class="tabs" role="group" aria-label="Выбор вкладки" data-en-aria-label="Result views">
+            <button id="tab-clean" aria-pressed="true" data-en="Script">Сценарий</button>
+            <button id="tab-director" aria-pressed="false" data-en="Scenes">Сцены</button>
+            <button id="tab-analysis" aria-pressed="false" data-en="Notes">Разбор</button>
+            <button id="tab-diff" aria-pressed="false" data-en="Changes">Изменения</button>
+            <span class="tabs-spacer"></span>
+            <button class="copy-btn" id="copy-active" title="Скопировать текст вкладки" data-en-title="Copy this view" data-en="Copy">Копировать</button>
+          </div>
+          <div class="result-paper" id="result-paper">
+            <div class="result-paper-head">
+              <h2 id="preview-title" data-en="Revised script">Чистовой сценарий</h2>
+              <div class="view-toggle" id="director-view-toggle" hidden>
+                <button id="dir-cards-btn" aria-pressed="true" data-en="Cards">Карточки</button>
+                <button id="dir-text-btn" aria-pressed="false" data-en="Text">Текст</button>
+              </div>
+            </div>
+            <div id="preview-body"></div>
+          </div>
+        </section>
+
+        <aside class="side-stack">
+          <section class="export" aria-label="Экспорт версий" data-en-aria-label="Export">
+            <h2 data-en="Downloads">Скачать файлы</h2>
+            <p data-en="Downloads use the selected version.">Скачивается выбранная версия.</p>
+            <button id="dl-clean-txt" class="download">
+              <span class="doc-icon muted"></span>
+              <span><b data-en="Revised script">Чистовой сценарий</b><small data-en="Plain text · TXT">Текстовый файл · TXT</small></span>
+              <i aria-hidden="true">↓</i>
+            </button>
+            <div class="export-sub-row">
+              <button class="export-sub-btn" id="dl-clean-docx">DOCX (Courier)</button>
+              <button class="export-sub-btn" id="dl-clean-fountain">Fountain (.fountain)</button>
+            </div>
+            <button id="dl-director-txt" class="download">
+              <span class="doc-icon"></span>
+              <span><b data-en="Scene breakdown">Разбивка по сценам</b><small data-en="Scene notes · TXT">Посценовая разбивка · TXT</small></span>
+              <i aria-hidden="true">↓</i>
+            </button>
+            <div class="export-sub-row">
+              <button class="export-sub-btn" id="dl-director-docx">DOCX</button>
+              <button class="export-sub-btn" id="dl-analysis-md" data-en="Story notes (.md)">Разбор (.md)</button>
+            </div>
+            <button id="back" class="back" data-en="Back to draft">Вернуться к черновику</button>
+          </section>
+
+          <section class="panel-card chat-card" aria-label="Комната сценариста" data-en-aria-label="Writer’s room">
+            <h2 data-en="Writer’s room">Комната сценариста</h2>
+            <p class="chat-sub" data-en="Ask a question or request a change. Each edit creates a new version.">Задайте вопрос или попросите изменить текст. Каждая правка сохранится как новая версия.</p>
+            <div class="chat-chips">
+              <button class="chat-chip" data-prompt="Сделай диалоги острее и убери реплики в лоб, больше подтекста." data-en-data-prompt="Sharpen the dialogue. Replace direct explanations with subtext." data-en="Add subtext">Больше подтекста</button>
+              <button class="chat-chip" data-prompt="Сократи сценарий примерно на 20%, сохранив все ключевые повороты и атмосферу." data-en-data-prompt="Cut the script by about 20% while keeping the key turns and mood." data-en="Cut by 20%">Короче на 20%</button>
+              <button class="chat-chip" data-prompt="Усиль финальный кадр и сделай концовку более кинематографичной и запоминающейся." data-en-data-prompt="Strengthen the final shot and give the ending a memorable visual detail." data-en="Improve the ending">Усилить финал</button>
+              <button class="chat-chip" data-prompt="Что сейчас самое слабое место в этом сценарии? Не переписывай текст, просто дай совет." data-en-data-prompt="What is the weakest part of this script? Give advice without rewriting it." data-en="Ask for advice">Получить совет</button>
+            </div>
+            <div class="chat-log" id="chat-log"></div>
+            <form class="chat-form" id="chat-form">
+              <label for="chat-input" data-en="Your question or edit">Ваш вопрос или правка</label>
+              <textarea maxlength="2500" id="chat-input" placeholder="Добавь паузу перед последней репликой во второй сцене…" data-en-placeholder="Add a pause before the last line in scene two…"></textarea>
+              <div class="chat-form-foot">
+                <span class="chat-status" id="chat-status" role="status"></span>
+                <button class="primary small" id="chat-send" type="submit" data-en="Send">Отправить</button>
+              </div>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ── HISTORY VIEW ── -->
+    <section id="history" aria-labelledby="history-title" hidden>
+      <div class="intro">
+        <p class="kicker"><i></i><span data-en="Saved work">Архив</span></p>
+        <h1 id="history-title" tabindex="-1"><span data-en="Your">Ваши</span> <em data-en="projects">проекты</em></h1>
+        <p data-en="Your scripts, versions and chats are saved on this computer.">Сценарии, версии и переписка сохраняются на этом компьютере.</p>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="footer-brand"><b data-en="Dubl">Дубль</b><span>.</span></span>
+    <span data-en="Projects are saved locally. AI processing sends your text to NVIDIA NIM.">Проекты хранятся на компьютере. Для обработки текст отправляется в NVIDIA NIM.</span>
+  </footer>
+</div>
+
+<!-- ── ANIMATED STAGE DIALOG ── -->
+<dialog id="demo" aria-labelledby="anim-title">
+  <div class="demo-head">
+    <div>
+      <p class="kicker"><i></i><span data-en="Screenwriting studio">Сценарная мастерская</span></p>
+      <h2 id="anim-title" data-en="Working on your script">Сценарий в работе</h2>
+    </div>
+    <button id="close" aria-label="Закрыть окно" data-en-aria-label="Close dialog">×</button>
+  </div>
+  <p class="phase" id="phase" role="status" data-en="Loading script">Загрузка сценария</p>
+  <div id="stage" role="img" aria-label="Анимация работы команды над сценарием" data-en-aria-label="Animated walkthrough of the writing process" title="Потяните за лист" data-en-title="Drag the page"></div>
+  <div class="demo-foot">
+    <button id="play-pause" data-en="Pause">Пауза</button>
+    <input type="range" id="scrub" min="0" max="1199" value="0" aria-label="Позиция в ролике" data-en-aria-label="Playback position">
+    <button id="restart" data-en="Replay">Сначала</button>
+    <button class="primary small" id="open-result" hidden data-en="View results">Открыть результат</button>
+  </div>
+  <div class="live-feed" id="live-feed" hidden></div>
+</dialog>
+
+<script src="/static/dubl-motion.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
+
+
